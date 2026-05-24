@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DISKI LIVE</title>
+
+<!-- PWA SUPPORT -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#111c33">
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial;
+  background: #0b1220;
+  color: white;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  background: #111c33;
+  padding: 15px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: bold;
+  color: #22c55e;
+}
+
+.sub {
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.container {
+  max-width: 500px;
+  margin: auto;
+  padding: 10px;
+}
+
+/* MATCH */
+.match {
+  background: #162238;
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: 14px;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+}
+
+.score {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.status {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.LIVE { background:red; }
+.HT { background:orange; color:black; }
+.FT { background:gray; }
+
+/* GOAL */
+.goal {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: red;
+  padding: 15px 25px;
+  font-size: 20px;
+  border-radius: 10px;
+  display: none;
+  z-index: 999;
+}
+
+/* FLASH */
+.flash {
+  animation: flash 1s;
+}
+
+@keyframes flash {
+  0% { background: #22c55e; }
+  100% { background: #162238; }
+}
+
+/* TABLE */
+table {
+  width: 100%;
+  margin-top: 20px;
+  border-collapse: collapse;
+  background: #162238;
+}
+
+th, td {
+  padding: 8px;
+  text-align: center;
+}
+
+th {
+  background: #111c33;
+  color: #22c55e;
+}
+</style>
+</head>
+
+<body>
+
+<header>⚽ DISKI LIVE</header>
+<div class="sub">Auto Live + Sound + Table 🔥</div>
+
+<div id="goal" class="goal">GOAL ⚽</div>
+
+<div class="container">
+
+<div id="matches"></div>
+
+<h2 style="text-align:center;">🏆 Table</h2>
+<div id="table"></div>
+
+</div>
+
+<script>
+
+let last = {};
+
+// GOAL POPUP
+function goal(team){
+  const g = document.getElementById("goal");
+  g.innerText = "GOAL ⚽ " + team;
+  g.style.display = "block";
+
+  setTimeout(()=> g.style.display="none", 2000);
+}
+
+// MATCHES
+async function loadMatches(){
+
+  const res = await fetch("/matches");
+  const data = await res.json();
+
+  const c = document.getElementById("matches");
+  c.innerHTML = "";
+
+  data.live.forEach(m => {
+
+    const key = m.homeTeam + m.awayTeam;
+    const score = m.homeScore + "-" + m.awayScore;
+
+    if(last[key] && last[key] !== score){
+      goal(m.homeTeam + " vs " + m.awayTeam);
+    }
+
+    last[key] = score;
+
+    c.innerHTML += `
+      <div class="match">
+        <div class="top">
+          <div>${m.homeTeam} vs ${m.awayTeam}</div>
+          <div class="score">${m.homeScore} - ${m.awayScore}</div>
+        </div>
+
+        <div>Minute: ${m.minute}</div>
+        <div class="status ${m.status}">${m.status}</div>
+      </div>
+    `;
+  });
+}
+
+// TABLE
+async function loadTable(){
+  const res = await fetch("/table");
+  const data = await res.json();
+
+  let html = `
+    <table>
+      <tr>
+        <th>#</th><th>Team</th><th>P</th><th>Pts</th>
+      </tr>
+  `;
+
+  data.table.forEach(t=>{
+    html += `
+      <tr>
+        <td>${t.position}</td>
+        <td>${t.team}</td>
+        <td>${t.played}</td>
+        <td><b>${t.points}</b></td>
+      </tr>
+    `;
+  });
+
+  html += "</table>";
+
+  document.getElementById("table").innerHTML = html;
+}
+
+// AUTO UPDATE
+loadMatches();
+loadTable();
+
+setInterval(loadMatches, 5000);
+setInterval(loadTable, 10000);
+
+</script>
+
+<!-- PWA SERVICE WORKER REGISTRATION (ADDED) -->
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js")
+      .then(() => {
+        console.log("✅ DISKI PWA Service Worker registered");
+      })
+      .catch(err => {
+        console.log("❌ SW failed:", err);
+      });
+  });
+}
+</script>
+
+</body>
+</html>
